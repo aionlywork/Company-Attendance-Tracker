@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Attendance Tracker</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root{
+      --bg:#0f172a;         /* slate-900 */
+      --panel:#111827;      /* gray-900 */
+      --muted:#1f2937;      /* gray-800 */
+      --card:#0b1223;       /* deep panel */
+      --text:#e5e7eb;       /* gray-200 */
+      --sub:#9ca3af;        /* gray-400 */
+      --primary:#22c55e;    /* green-500 */
+      --warn:#f59e0b;       /* amber-500 */
+      --danger:#ef4444;     /* red-500 */
+      --accent:#60a5fa;     /* blue-400 */
+      --ring:rgba(96,165,250,.4);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      background: radial-gradient(1200px 600px at 20% -10%, #162041 0%, rgba(10,12,23,0) 60%),
+                  radial-gradient(1000px 500px at 110% 10%, #133222 0%, rgba(10,12,23,0) 55%),
+                  var(--bg);
+      color:var(--text);
+      font: 14px/1.45 system-ui, -apple-system, Segoe UI, Roboto, Inter, "Helvetica Neue", Arial, "Apple Color Emoji","Segoe UI Emoji";
+    }
+    .app{
+      max-width:1200px; margin:24px auto; padding:0 16px;
+      display:grid; grid-template-columns: 280px 1fr; gap:16px;
+    }
+    @media (max-width: 960px){ .app{ grid-template-columns: 1fr; } }
+
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.01));
+      border:1px solid rgba(255,255,255,.08);
+      border-radius:16px; padding:16px;
+      box-shadow: 0 8px 20px rgba(0,0,0,.35);
+      backdrop-filter: blur(6px);
+    }
+    .title{ font-size:20px; font-weight:700; display:flex; align-items:center; gap:8px; }
+    .title .badge{ font-size:12px; color:var(--sub); font-weight:600; padding:2px 8px; border-radius:999px; border:1px solid rgba(255,255,255,.12) }
+
+    .sidebar .section{ margin-top:16px; }
+    label{ display:block; color:var(--sub); font-size:12px; margin-bottom:6px; }
+    input[type="text"], input[type="date"], select{
+      width:100%; padding:10px 12px; border-radius:12px; border:1px solid rgba(255,255,255,.12);
+      background: var(--panel); color:var(--text); outline:none;
+    }
+    input:focus, select:focus{ box-shadow: 0 0 0 6px var(--ring); border-color: var(--accent); }
+    .input-row{ display:flex; gap:8px; }
+    .muted{ color:var(--sub); }
+    .hint{ color:var(--sub); font-size:12px; margin-top:6px; }
+
+    .btn{
+      display:inline-flex; align-items:center; gap:8px; cursor:pointer;
+      background:var(--muted); color:var(--text); border:none; border-radius:12px; padding:10px 12px;
+      transition:.2s transform, .2s opacity, .2s background;
+    }
+    .btn:hover{ transform: translateY(-1px); opacity:.95; }
+    .btn:active{ transform: translateY(0); }
+    .btn.primary{ background: linear-gradient(130deg, #22c55e, #16a34a); }
+    .btn.ghost{ background:transparent; border:1px dashed rgba(255,255,255,.18); }
+    .btn.warn{ background: linear-gradient(130deg, #f59e0b, #d97706); }
+    .btn.danger{ background: linear-gradient(130deg, #ef4444, #dc2626); }
+    .btn.accent{ background: linear-gradient(130deg, #60a5fa, #3b82f6); }
+    .btn.small{ padding:6px 10px; border-radius:10px; font-size:12px; }
+
+    .toolbar{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; margin-bottom:12px; }
+    .toolbar .left, .toolbar .right{ display:flex; gap:8px; align-items:center; }
+
+    table{ width:100%; border-collapse:separate; border-spacing:0 8px; }
+    thead th{
+      text-align:left; color:var(--sub); font-weight:600; font-size:12px; padding:6px 10px;
+    }
+    tbody tr{
+      background: var(--card);
+      border:1px solid rgba(255,255,255,.08);
+    }
+    tbody td{ padding:8px 10px; }
+    tbody tr td:first-child{ border-radius:12px 0 0 12px; }
+    tbody tr td:last-child{ border-radius:0 12px 12px 0; }
+
+    .chip{
+      font-size:12px; font-weight:700; letter-spacing:.3px;
+      padding:6px 10px; border-radius:999px; display:inline-flex; align-items:center; gap:6px;
+      border:1px solid rgba(255,255,255,.12);
+      cursor:pointer; user-select:none;
+    }
+    .chip.present{ background:rgba(34,197,94,.12); color:#86efac; border-color:rgba(34,197,94,.4); }
+    .chip.absent{ background:rgba(239,68,68,.12); color:#fca5a5; border-color:rgba(239,68,68,.4); }
+    .chip.late{ background:rgba(245,158,11,.12); color:#fcd34d; border-color:rgba(245,158,11,.4); }
+    .chip.excused{ background:rgba(96,165,250,.12); color:#93c5fd; border-color:rgba(96,165,250,.4); }
+
+    .flex{ display:flex; gap:8px; align-items:center }
+    .grow{ flex:1 }
+    .right-align{ text-align:right }
+
+    .kpis{ display:grid; grid-template-columns: repeat(4,1fr); gap:8px; margin:8px 0 14px }
+    @media (max-width:700px){ .kpis{ grid-template-columns: repeat(2,1fr);} }
+    .kpi{
+      background:var(--card); border:1px solid rgba(255,255,255,.08);
+      padding:12px; border-radius:14px;
+    }
+    .kpi .label{ color:var(--sub); font-size:12px; }
+    .kpi .value{ font-weight:800; font-size:20px; margin-top:6px }
+
+    .row-actions{ display:flex; gap:6px; justify-content:flex-end; }
+
+    .footer{
+      margin-top:14px; display:flex; gap:8px; justify-content:space-between; align-items:center; color:var(--sub)
+    }
+
+    /* Modal */
+    .modal{
+      position:fixed; inset:0; background:rgba(0,0,0,.5); display:none; align-items:center; justify-content:center; padding:16px; z-index:50;
+    }
+    .modal.open{ display:flex; }
+    .modal .content{
+      background:var(--panel); border:1px solid rgba(255,255,255,.1); border-radius:16px; width:min(520px,100%);
+      padding:16px;
+    }
+    .modal .header{ display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+    .sr-only{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; clip-path: inset(50%); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- SIDEBAR -->
+    <aside class="sidebar card">
+      <div class="title">Attendance <span class="badge">Tracker</span></div>
+
+      <div class="section" aria-label="Select date">
+        <label for="date">Date</label>
+        <input id="date" type="date" />
+        <div class="hint">Pick a date to view or record attendance.</div>
+      </div>
+
+      <div class="section" aria-label="Employee controls">
+        <div class="input-row">
+          <button class="btn accent grow" id="btnAddEmployee">➕ Add Employee</button>
+          <button class="btn ghost" id="btnImport">⬆️ Import CSV</button>
+        </div>
+        <input class="sr-only" type="file" id="fileImport" accept=".csv" />
+        <div class="hint">Import a CSV with columns: <b>id,name</b>.</div>
+      </div>
+
+      <div class="section">
+        <label for="search">Search Employees</label>
+        <input id="search" type="text" placeholder="Type to filter by name or ID..." />
+      </div>
+
+      <div class="section">
+        <label>Quick actions</label>
+        <div class="input-row">
+          <button class="btn small primary grow" id="btnAllPresent">Mark all Present</button>
+          <button class="btn small danger grow" id="btnAllAbsent">Mark all Absent</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <label>Data</label>
+        <div class="input-row">
+          <button class="btn small" id="btnExport">⬇️ Export CSV</button>
+          <button class="btn small warn" id="btnClearDay">🧹 Clear today</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <p class="muted" style="margin:0">
+          Tip: Click a status chip to cycle Present → Absent → Late → Excused.
+        </p>
+      </div>
+    </aside>
+
+    <!-- MAIN -->
+    <main class="card">
+      <div class="toolbar">
+        <div class="left">
+          <div class="title">Roster <span id="EmployeeCount" class="badge">0 Employees</span></div>
+        </div>
+        <div class="right">
+          <button class="btn primary" id="btnSave">💾 Save Attendance</button>
+        </div>
+      </div>
+
+      <div class="kpis">
+        <div class="kpi"><div class="label">Present</div><div id="kpiPresent" class="value">0</div></div>
+        <div class="kpi"><div class="label">Absent</div><div id="kpiAbsent" class="value">0</div></div>
+        <div class="kpi"><div class="label">Late</div><div id="kpiLate" class="value">0</div></div>
+        <div class="kpi"><div class="label">Excused</div><div id="kpiExcused" class="value">0</div></div>
+      </div>
+
+      <div style="overflow:auto">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:120px">ID</th>
+              <th>Name</th>
+              <th style="width:260px">Status</th>
+              <th class="right-align" style="width:160px">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+
+      <div class="footer">
+        <span id="saveStatus" class="muted">Not saved yet.</span>
+        <span class="muted">Your data is stored locally in this browser.</span>
+      </div>
+    </main>
+  </div>
+
+  <!-- ADD/EDIT Employee MODAL -->
+  <div class="modal" id="EmployeeModal" role="dialog" aria-modal="true" aria-labelledby="EmployeeModalTitle">
+    <div class="content">
+      <div class="header">
+        <div class="title" id="EmployeeModalTitle">Add Employee</div>
+        <button class="btn ghost small" id="closeEmployeeModal">✖</button>
+      </div>
+      <div class="input-row">
+        <div class="grow">
+          <label for="EmployeeId">Employee ID</label>
+          <input id="EmployeeId" type="text" placeholder="e.g., 2025-001" />
+        </div>
+        <div class="grow">
+          <label for="EmployeeName">Name</label>
+          <input id="EmployeeName" type="text" placeholder="e.g., Priya Singh" />
+        </div>
+      </div>
+      <div class="input-row" style="margin-top:12px">
+        <button class="btn primary grow" id="saveEmployee">Save</button>
+        <button class="btn ghost" id="cancelEmployee">Cancel</button>
+      </div>
+      <p class="hint">IDs must be unique. Edit an existing Employee via the row menu.</p>
+    </div>
+  </div>
+
+  <script>
+    /* =======================
+       Data Model & Storage
+       ======================= */
+    const Storage = {
+      load(){
+        const data = JSON.parse(localStorage.getItem('attend_data')||'{}');
+        return {
+          Employees: data.Employees || [],                 // [{id,name}]
+          attendance: data.attendance || {}              // { 'YYYY-MM-DD': { [id]: 'present'|'absent'|'late'|'excused' } }
+        }
+      },
+      save(state){
+        localStorage.setItem('attend_data', JSON.stringify(state));
+      }
+    };
+
+    const state = Storage.load();
+
+    /* =======================
+       Utilities
+       ======================= */
+    const $ = sel => document.querySelector(sel);
+    const el = (tag, opts={}) => Object.assign(document.createElement(tag), opts);
+    const fmtDate = d => d.toISOString().slice(0,10);
+    const today = () => fmtDate(new Date());
+    const STATUSES = ['present','absent','late','excused'];
+    const statusLabel = s => s[0].toUpperCase()+s.slice(1);
+    const statusClass = s => `chip ${s}`;
+
+    function ensureDate(){
+      const input = $('#date');
+      if(!input.value) input.value = today();
+    }
+
+    /* =======================
+       Rendering
+       ======================= */
+    function render(){
+      ensureDate();
+      const filter = $('#search').value?.toLowerCase().trim() || '';
+      const date = $('#date').value;
+      const day = state.attendance[date] || {};
+      const tbody = $('#tbody');
+      tbody.innerHTML = '';
+
+      const Employees = state.Employees
+        .slice()
+        .sort((a,b)=>a.name.localeCompare(b.name))
+        .filter(s => !filter || s.name.toLowerCase().includes(filter) || s.id.toLowerCase().includes(filter));
+
+      $('#EmployeeCount').textContent = `${Employees.length} Employee${Employees.length!==1?'s':''}`;
+
+      let counts = {present:0, absent:0, late:0, excused:0};
+
+      for(const s of Employees){
+        const tr = el('tr');
+        const current = day[s.id] || 'absent';
+
+        counts[current]++;
+
+        const tdId = el('td', {textContent: s.id});
+        const tdName = el('td', {textContent: s.name});
+
+        const tdStatus = el('td');
+        const chip = el('span', {
+          className: statusClass(current),
+          textContent: statusLabel(current),
+          tabIndex: 0,
+          role: 'button',
+          title: 'Click to cycle status'
+        });
+        chip.addEventListener('click', ()=>cycleStatus(s.id));
+        chip.addEventListener('keypress', (e)=>{ if(e.key==='Enter' || e.key===' ') cycleStatus(s.id); });
+        tdStatus.appendChild(chip);
+
+        const tdActions = el('td', {className:'row-actions'});
+        const btnEdit = el('button', {className:'btn small', textContent:'✏️ Edit'});
+        const btnDelete = el('button', {className:'btn small danger', textContent:'🗑️ Remove'});
+
+        btnEdit.addEventListener('click', ()=>openEmployeeModal(s));
+        btnDelete.addEventListener('click', ()=>removeEmployee(s.id));
+
+        tdActions.append(btnEdit, btnDelete);
+
+        tr.append(tdId, tdName, tdStatus, tdActions);
+        tbody.appendChild(tr);
+      }
+
+      // KPIs
+      $('#kpiPresent').textContent = counts.present;
+      $('#kpiAbsent').textContent  = counts.absent;
+      $('#kpiLate').textContent    = counts.late;
+      $('#kpiExcused').textContent = counts.excused;
+    }
+
+    function cycleStatus(EmployeeId){
+      const date = $('#date').value;
+      state.attendance[date] = state.attendance[date] || {};
+      const current = state.attendance[date][EmployeeId] || 'absent';
+      const idx = STATUSES.indexOf(current);
+      const next = STATUSES[(idx+1)%STATUSES.length];
+      state.attendance[date][EmployeeId] = next;
+      Storage.save(state);
+      render();
+      markDirty();
+    }
+
+    /* =======================
+       Employee CRUD
+       ======================= */
+    function openEmployeeModal(Employee=null){
+      const modal = $('#EmployeeModal');
+      modal.classList.add('open');
+      $('#EmployeeModalTitle').textContent = Employee ? 'Edit Employee' : 'Add Employee';
+      $('#EmployeeId').value = Employee?.id || '';
+      $('#EmployeeName').value = Employee?.name || '';
+      $('#EmployeeId').disabled = !!Employee;
+      modal.dataset.mode = Employee ? 'edit' : 'add';
+    }
+    function closeEmployeeModal(){
+      const modal = $('#EmployeeModal');
+      modal.classList.remove('open');
+      $('#EmployeeId').disabled = false;
+      modal.dataset.mode = '';
+    }
+    function saveEmployee(){
+      const id = $('#EmployeeId').value.trim();
+      const name = $('#EmployeeName').value.trim();
+      if(!id || !name){ alert('Please enter both ID and Name.'); return; }
+      const exists = state.Employees.find(s=>s.id.toLowerCase()===id.toLowerCase());
+
+      if($('#EmployeeModal').dataset.mode==='edit'){
+        exists.name = name;
+      }else{
+        if(exists){ alert('ID already exists. Choose another.'); return; }
+        state.Employees.push({id, name});
+        // initialize as absent for current date
+        const date = $('#date').value;
+        state.attendance[date] = state.attendance[date] || {};
+        if(!state.attendance[date][id]) state.attendance[date][id] = 'absent';
+      }
+      Storage.save(state);
+      closeEmployeeModal();
+      render();
+      markDirty();
+    }
+    function removeEmployee(id){
+      if(!confirm('Remove this Employee from roster? This does not delete historical attendance.')) return;
+      const ix = state.Employees.findIndex(s=>s.id===id);
+      if(ix>-1){ state.Employees.splice(ix,1); Storage.save(state); render(); markDirty(); }
+    }
+
+    /* =======================
+       Attendance Ops
+       ======================= */
+    function markAll(status){
+      const date = $('#date').value;
+      state.attendance[date] = state.attendance[date] || {};
+      for(const s of state.Employees){
+        state.attendance[date][s.id] = status;
+      }
+      Storage.save(state);
+      render();
+      markDirty();
+    }
+    function clearDay(){
+      const date = $('#date').value;
+      if(!state.attendance[date]) return;
+      if(confirm('Clear attendance for this date?')){
+        delete state.attendance[date];
+        Storage.save(state);
+        render();
+        markDirty();
+      }
+    }
+
+    function saveDay(){
+      Storage.save(state);
+      const elStatus = $('#saveStatus');
+      elStatus.textContent = `Saved ✓ ${new Date().toLocaleString()}`;
+      elStatus.style.color = '#86efac';
+      setTimeout(()=>{ elStatus.style.color = ''; }, 1000);
+      dirty = false;
+    }
+
+    let dirty = false;
+    function markDirty(){
+      dirty = true;
+      $('#saveStatus').textContent = 'Unsaved changes…';
+      $('#saveStatus').style.color = '#fcd34d';
+    }
+    window.addEventListener('beforeunload', (e)=>{
+      if(dirty){ e.preventDefault(); e.returnValue=''; }
+    });
+
+    /* =======================
+       CSV Import/Export
+       ======================= */
+    function exportCSV(){
+      const date = $('#date').value;
+      const day = state.attendance[date] || {};
+      const rows = [['date','id','name','status']];
+      for(const s of state.Employees){
+        rows.push([date, s.id, s.name, day[s.id] || 'absent']);
+      }
+      const csv = rows.map(r=>r.map(v=>`"${String(v).replaceAll('"','""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `attendance_${date}.csv`;
+      document.body.appendChild(a); a.click(); a.remove();
+    }
+
+    function importCSV(file){
+      const reader = new FileReader();
+      reader.onload = () => {
+        const text = reader.result;
+        const lines = text.split(/\r?\n/).filter(Boolean);
+        const [h0,h1] = (lines[0]||'').toLowerCase().split(',').map(s=>s.replace(/"/g,'').trim());
+        // Two supported formats: "id,name" (roster) OR "date,id,name,status" (attendance export)
+        if(h0==='id' && h1==='name'){
+          const newOnes = [];
+          for(let i=1;i<lines.length;i++){
+            const [id,name] = parseCSVLine(lines[i]);
+            if(!id || !name) continue;
+            if(!state.Employees.find(s=>s.id===id)){ state.Employees.push({id,name}); newOnes.push(id); }
+          }
+          Storage.save(state);
+          render();
+          markDirty();
+          alert(`Imported ${newOnes.length} new Employee(s).`);
+        }else if(h0==='date'){
+          // merge attendance by date
+          for(let i=1;i<lines.length;i++){
+            const [date,id,name,status] = parseCSVLine(lines[i]);
+            if(!date || !id) continue;
+            if(!state.Employees.find(s=>s.id===id)) state.Employees.push({id, name: name || id});
+            state.attendance[date] = state.attendance[date] || {};
+            if(STATUSES.includes(String(status).toLowerCase()))
+              state.attendance[date][id] = String(status).toLowerCase();
+          }
+          Storage.save(state);
+          render();
+          markDirty();
+          alert('Attendance CSV merged.');
+        }else{
+          alert('CSV not recognized. Use "id,name" or exported attendance.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function parseCSVLine(line){
+      // simple CSV parser for comma-separated with quotes
+      const out = [];
+      let cur='', inside=false;
+      for(let i=0;i<line.length;i++){
+        const ch=line[i];
+        if(ch=='"' && line[i+1]=='"'){ cur+='"'; i++; continue; }
+        if(ch=='"'){ inside=!inside; continue; }
+        if(ch==',' && !inside){ out.push(cur.trim()); cur=''; continue; }
+        cur+=ch;
+      }
+      out.push(cur.trim());
+      return out;
+    }
+
+    /* =======================
+       Events
+       ======================= */
+    // Sidebar controls
+    $('#btnAddEmployee').addEventListener('click', ()=>openEmployeeModal());
+    $('#btnExport').addEventListener('click', exportCSV);
+    $('#btnClearDay').addEventListener('click', clearDay);
+    $('#btnAllPresent').addEventListener('click', ()=>markAll('present'));
+    $('#btnAllAbsent').addEventListener('click', ()=>markAll('absent'));
+    $('#btnImport').addEventListener('click', ()=>$('#fileImport').click());
+    $('#fileImport').addEventListener('change', e=>{
+      const file=e.target.files[0]; if(file) importCSV(file); e.target.value='';
+    });
+    $('#search').addEventListener('input', render);
+    $('#date').addEventListener('change', render);
+    $('#btnSave').addEventListener('click', saveDay);
+
+    // Modal buttons
+    $('#closeEmployeeModal').addEventListener('click', closeEmployeeModal);
+    $('#cancelEmployee').addEventListener('click', closeEmployeeModal);
+    $('#saveEmployee').addEventListener('click', saveEmployee);
+    document.addEventListener('keydown', e=>{
+      if(e.key==='Escape') closeEmployeeModal();
+      if(e.key==='s' && (e.ctrlKey||e.metaKey)){ e.preventDefault(); saveDay(); }
+    });
+
+    // Seed demo data on first run
+    if(state.Employees.length===0){
+      state.Employees = [
+        {id:'S-001', name:'Shivay Singh'},
+        {id:'S-002', name:'Ishita Rao'},
+        {id:'S-003', name:'Kabir Patel'},
+        {id:'S-004', name:'Meera Iyer'}
+      ];
+      state.attendance[today()] = { 'S-001':'present','S-002':'absent','S-003':'late','S-004':'excused' };
+      Storage.save(state);
+    }
+
+    // Init
+    ensureDate();
+    render();
+  </script>
+</body>
+</html>
